@@ -267,6 +267,36 @@ bookmarkCmd
   });
 
 bookmarkCmd
+  .command("search")
+  .description("search bookmarks")
+  .argument("<query>", "the search text")
+  .option("--limit <n>", "max number of bookmarks per page", parseInt)
+  .action(async (query, opts) => {
+    const api = getAPIClient();
+
+    const request = {
+      text: query,
+      limit: opts.limit ?? MAX_NUM_BOOKMARKS_PER_PAGE,
+    };
+
+    try {
+      let resp = await api.bookmarks.searchBookmarks.query(request);
+      let results: ZBookmark[] = resp.bookmarks;
+
+      while (resp.nextCursor) {
+        resp = await api.bookmarks.searchBookmarks.query({
+          ...request,
+          cursor: resp.nextCursor,
+        });
+        results = [...results, ...resp.bookmarks];
+      }
+      printObject(results.map(normalizeBookmark), { maxArrayLength: null });
+    } catch (e) {
+      printStatusMessage(false, "Failed to search bookmarks");
+    }
+  });
+
+bookmarkCmd
   .command("delete")
   .description("delete a bookmark")
   .argument("<id>", "the id of the bookmark to delete")
